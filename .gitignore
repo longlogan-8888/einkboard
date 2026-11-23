@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# dữ liệu lịch cá nhân, cache quota, log, ảnh đã gửi
+data/
+config.toml
+dist/
+*.zip
+.env
+.credentials.json
