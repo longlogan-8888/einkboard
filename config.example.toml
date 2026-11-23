@@ -1,0 +1,46 @@
+# Sao chép thành config.toml rồi chỉnh. KHÔNG đặt URL iCal hay token vào file này.
+timezone = "Asia/Ho_Chi_Minh"
+
+[schedule]
+interval_minutes = 120      # 2 giờ: gửi đúng các mốc 08:00, 10:00, ..., 18:00
+tick_minutes = 30           # Task Scheduler đánh thức mỗi 30 phút; mốc bị lỡ (máy ngủ) được gửi bù 1 lần
+active_start = "08:00"      # mốc gửi đầu tiên
+active_end = "18:00"        # mốc gửi cuối cùng (bù trễ tối đa tick_minutes)
+
+[device]
+name_prefix = "NRF_EPD"     # tên Bluetooth thẻ phát ra (web của shop lọc theo "NRF_EPD")
+address = ""                # MAC cố định nếu muốn, vd "C0:11:22:33:44:55" (xem: python -m einkboard scan)
+protocol = "vn"             # "vn" = theo web của shop (2.13" hoặc 2.9", tự nhận diện); "upstream" = EPD-nRF5 gốc
+refresh_wait = 32           # giây giữ kết nối sau REFRESH (web của shop chờ 32 s)
+color_mode = "bwr"          # "bwr" = đen/trắng/đỏ, "bw" = đen/trắng (chỉ cho upstream)
+width = 250                 # 250 = màn 2.13", 296 = màn 2.9" (script báo lỗi nếu khác màn thật)
+height = 128
+rotate = 0                  # chỉ dùng cho upstream: 0, 90, 180, 270
+scan_timeout = 15
+connect_retries = 3
+use_rle = true              # nén RLE nếu firmware báo hỗ trợ (rle=1)
+
+[calendar]
+sources = ["chinh"]         # tên nguồn; URL iCal lưu bằng: python -m einkboard set-ical chinh
+done_prefixes = ["[Xong]"]  # quy ước của project Trợ lý nhắc lịch
+done_markers = ["(Đã xong toàn bộ)"]
+event_prefix = "[Event]"
+lookahead_days = 2  # hôm nay hết việc thì hiện việc của N ngày tới
+fetch_timeout = 20
+fetch_retries = 3
+
+[quota]
+stale_hours = 3
+statusline_cache = "data/cache/quota_statusline.json"
+use_desktop_history = true
+use_usage_api = true        # endpoint KHÔNG chính thức /api/oauth/usage, cần `claude auth login`
+api_cache = "data/cache/quota_api.json"
+desktop_history = "%APPDATA%/Claude/plan-usage-history.json"
+
+[output]
+dir = "data"
+
+[render]
+owner_label = "Claude Pro"  # chữ đỏ cạnh biểu tượng Claude, vd tên của bạn
+font_regular = "C:/Windows/Fonts/segoeui.ttf"
+font_bold = "C:/Windows/Fonts/segoeuib.ttf"

@@ -1,0 +1,8 @@
+pillow==13.0.0
+bleak==3.1.0
+icalendar==7.3.2
+recurring-ical-events==3.8.2
+x-wr-timezone==2.0.1
+keyring==25.7.0
+tzdata==2026.6
+pytest==9.2.0
