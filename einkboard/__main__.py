@@ -45,7 +45,9 @@ def main(argv=None) -> int:
         app.setup_logging(cfg, verbose=True)
         res = app.run(cfg, force=True, send=False, demo=a.demo)
         print(f"Ảnh: {res['image']}\nXem trước (x3, đúng dữ liệu sẽ gửi): {res['preview_x3']}")
-        print(f"Quota: {'OK' if res['quota_ok'] else 'chưa lấy được'} · Lịch: {'OK' if res['calendar_ok'] else 'chưa lấy được'}")
+        left = (f"Giá: {'OK' if res['market_ok'] else 'chưa lấy được'}" if "market_ok" in res
+                else f"Quota: {'OK' if res['quota_ok'] else 'chưa lấy được'}")
+        print(f"{left} · Lịch: {'OK' if res['calendar_ok'] else 'chưa lấy được'}")
         return 0
     if a.cmd == "run":
         app.setup_logging(cfg, verbose=a.verbose or sys.stdout is not None and sys.stdout.isatty())

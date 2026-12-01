@@ -7,6 +7,7 @@ from datetime import datetime
 from PIL import Image, ImageDraw, ImageFont
 
 from .calendar_src import Agenda, DayCalendar, build_agenda
+from .market import Market, direction, fmt_amount, fmt_change
 from .quota import Quota
 
 WHITE, BLACK, RED = (255, 255, 255), (0, 0, 0), (220, 0, 0)
@@ -102,7 +103,8 @@ def fmt_reset(dt: datetime | None, now: datetime, tz) -> str:
 
 
 def render(quota: Quota, cal: DayCalendar, status: Status, now: datetime, tz,
-           fonts: Fonts, width: int = 296, height: int = 128) -> Image.Image:
+           fonts: Fonts, width: int = 296, height: int = 128, market: Market | None = None) -> Image.Image:
+    """market khác None: khối trái hiện giá BTC/USD/vàng thay cho quota Claude."""
     img = Image.new("RGB", (width, height), WHITE)
     d = ImageDraw.Draw(img)
     d.fontmode = "1"  # không khử răng cưa: nét chữ sắc trên e-ink
@@ -114,7 +116,7 @@ def render(quota: Quota, cal: DayCalendar, status: Status, now: datetime, tz,
     date_s = f"{WD_SHORT[now.weekday()]} {now.strftime('%d/%m')}"
     d.text((3, 0), date_s, font=b12, fill=BLACK)
     x_left = 3 + text_w(d, date_s, b12) + 6
-    if status.demo or quota.demo or cal.demo:
+    if status.demo or quota.demo or cal.demo or (market is not None and market.demo):
         d.rectangle((x_left, 1, x_left + text_w(d, "DEMO", b11) + 6, 15), fill=RED)
         d.text((x_left + 3, 0), "DEMO", font=b11, fill=WHITE)
         x_left += text_w(d, "DEMO", b11) + 10
@@ -124,7 +126,13 @@ def render(quota: Quota, cal: DayCalendar, status: Status, now: datetime, tz,
         xr -= text_w(d, f"{status.battery_mv / 1000:.2f}V", f9) + 30
     nu = status.next_update.astimezone(tz) if status.next_update else None
     parts = [(f"Tới {nu.strftime('%H:%M')}" if nu and nu.date() == now.date() else "Tới: mai", BLACK)]
-    if quota.ok and quota.fetched_at:
+    if market is not None:
+        if market.ok and market.fetched_at:
+            parts.append((f"Giá {_hm(market.fetched_at, now, tz)}" + (" cũ" if market.stale else ""),
+                          RED if market.stale else BLACK))
+        else:
+            parts.append(("Giá lỗi", RED))
+    elif quota.ok and quota.fetched_at:
         parts.append((f"Quota {_hm(quota.fetched_at, now, tz)}" + (" cũ" if quota.stale else ""),
                       RED if quota.stale else BLACK))
     else:
@@ -145,9 +153,12 @@ def render(quota: Quota, cal: DayCalendar, status: Status, now: datetime, tz,
         d.text((xr, 2), s, font=f9, fill=c)
     d.line((0, 16, width, 16), fill=BLACK)
 
-    col = 108
+    col = 132 if market is not None else 108  # bảng giá có 2 cột số nên cần rộng hơn
     bottom = height - BOTTOM_MARGIN
-    _quota_block(d, quota, now, tz, fonts, 0, 18, col - 4, status.owner_label)
+    if market is not None:
+        _market_block(d, market, fonts, 0, 18, col - 4, bottom)
+    else:
+        _quota_block(d, quota, now, tz, fonts, 0, 18, col - 4, status.owner_label)
     d.line((col - 2, 18, col - 2, bottom), fill=BLACK)
     _calendar_block(d, cal, now, fonts, col + 2, 18, width - col - 4, bottom - 18)
     return img
@@ -188,6 +199,53 @@ def _quota_block(d, q: Quota, now, tz, fonts: Fonts, x, y, w, label: str = OWNER
                 _clock(d, rx - 10, y + 3)
                 d.text((rx, y), rs, font=f10, fill=BLACK)
             y += 15
+
+
+def _arrow(d, x, y, dirn, color):
+    """Tam giác 6px: lên = tăng, xuống = giảm; 0 thì không vẽ."""
+    if dirn > 0:
+        d.polygon([(x, y + 6), (x + 6, y + 6), (x + 3, y)], fill=color)
+    elif dirn < 0:
+        d.polygon([(x, y), (x + 6, y), (x + 3, y + 6)], fill=color)
+
+
+def _market_block(d, m: Market, fonts: Fonts, x, y, w, bottom):
+    """Bảng giá: Tên ▲/▼ | Mua | Bán. ▲ đen = tăng, ▼ đỏ = giảm, tên đỏ = giá cũ.
+    BTC và xăng chỉ có một giá (ô Bán); ô Mua của BTC hiện % 24 giờ."""
+    f9, f10, b11 = fonts.get(10), fonts.get(12), fonts.get(12, True)
+    if not m.ok:
+        for ln in wrap(d, "Chưa lấy được giá", b11, w - 6, 2):
+            d.text((x + 3, y + 2), ln, font=b11, fill=RED)
+            y += 14
+        return
+    x_sell = x + w - 2           # mép phải cột Bán
+    x_buy = x_sell - 44          # mép phải cột Mua
+    hb = fonts.get(11, True)  # tiêu đề cột: chữ đỏ đậm
+    for xr, h in ((x_buy, "Mua vô"), (x_sell, "Bán ra")):
+        d.text((xr - text_w(d, h, hb), y - 1), h, font=hb, fill=RED)
+    y0 = y + 13
+    row_h = max(15, min(18, (bottom - y0) // max(1, len(m.prices))))
+    for i, p in enumerate(m.prices):
+        yy = y0 + i * row_h
+        if i:
+            for dx in range(x + 3, x + w - 1, 3):  # chấm ngăn dòng
+                d.point((dx, yy - 1), fill=BLACK)
+        d.text((x + 3, yy), p.label, font=b11, fill=RED if p.stale else BLACK)
+        dirn = direction(p)
+        _arrow(d, x + 5 + text_w(d, p.label, b11), yy + 5, dirn, RED if dirn < 0 else BLACK)
+        if p.value is None:
+            s = "chưa lấy được"
+            d.text((x_sell - text_w(d, s, f9), yy + 2), s, font=f9, fill=RED)
+            continue
+        sell = fmt_amount(p.key, p.value)
+        d.text((x_sell - text_w(d, sell, f10), yy), sell, font=f10, fill=BLACK)
+        if p.key == "btc":
+            chg = fmt_change(p, signed=True)
+            if chg:
+                d.text((x_buy - text_w(d, chg, f10), yy), chg, font=f10, fill=RED if dirn < 0 else BLACK)
+        elif p.buy is not None:
+            buy = fmt_amount(p.key, p.buy)
+            d.text((x_buy - text_w(d, buy, f10), yy), buy, font=f10, fill=BLACK)
 
 
 _RAY_LEN = [1.0, 0.80, 0.94, 0.76, 0.98, 0.84, 0.92, 0.78, 1.0, 0.82, 0.90]

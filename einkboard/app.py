@@ -13,6 +13,7 @@ from pathlib import Path
 from . import ble_epd
 from .calendar_src import DayCalendar, Event, get_today
 from .config import Config
+from .market import Market, Price, get_market
 from .quota import Quota, Window, get_quota
 from .render import (Fonts, Status, preview_from_planes, preview_from_planes_vn290, render, to_planes,
                      to_planes_vn290)
@@ -167,10 +168,29 @@ def last_battery(cfg: Config, st: dict, now: datetime) -> int | None:
         return None
 
 
+def demo_market(now: datetime) -> Market:
+    t = now - timedelta(minutes=8)
+    return Market([Price("btc", 60461, 2.35, t),
+                   Price("usdt", 26280, 0.12, t, buy=26249),
+                   Price("usd", 26100, -0.11, t, buy=25690),
+                   Price("sjc", 134_900_000, None, t, buy=130_400_000),
+                   Price("e92", 18390, -0.97, t)], demo=True)
+
+
 def build_image(cfg: Config, now: datetime, demo: bool = False, quota=None, cal=None,
-                battery_mv: int | None = None):
+                battery_mv: int | None = None, market=None):
     if demo:
         quota, cal = demo_data(cfg, now)
+        if cfg.left_panel == "market":
+            market = demo_market(now)
+    if cfg.left_panel == "market":
+        if market is None:
+            try:
+                market = get_market(cfg.market_cache, now, cfg.market_stale_hours)
+            except Exception:  # noqa: BLE001
+                log.exception("giá lỗi")
+                market = Market([])
+        quota = quota or Quota(False)  # không dùng tới: khối trái hiện giá
     if quota is None:
         if cfg.use_usage_api:
             try:
@@ -194,7 +214,8 @@ def build_image(cfg: Config, now: datetime, demo: bool = False, quota=None, cal=
     status = Status(created_at=now, next_update=next_update(cfg, now), demo=demo,
                     battery_mv=None if demo else battery_mv, owner_label=cfg.owner_label)
     fonts = Fonts(cfg.font_regular, cfg.font_bold)
-    img = render(quota, cal, status, now, cfg.tz, fonts, cfg.width, cfg.height)
+    img = render(quota, cal, status, now, cfg.tz, fonts, cfg.width, cfg.height, market=market)
+    build_image.last_market = market  # để run() báo trạng thái khối giá
     return img, quota, cal
 
 
@@ -241,6 +262,11 @@ def run(cfg: Config, *, force: bool = False, send: bool = True, demo: bool = Fal
                  cal.failed_sources, cal.stale)
         result = {"image": str(outs["png"]), "preview_x3": str(outs["png_x3"]),
                   "quota_ok": quota.ok, "calendar_ok": cal.ok}
+        mkt = getattr(build_image, "last_market", None)
+        if cfg.left_panel == "market" and mkt is not None:
+            result["market_ok"] = mkt.ok
+            log.info("Giá: %s", ", ".join(f"{p.key}={'ok' if p.value is not None else 'lỗi'}"
+                                          + (" (cũ)" if p.stale else "") for p in mkt.prices))
         if not send:
             save_state(cfg, st)
             result["sent"] = "không gửi (chế độ xem trước)"

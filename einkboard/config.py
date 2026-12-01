@@ -60,6 +60,9 @@ class Config:
     font_regular: str = "C:/Windows/Fonts/segoeui.ttf"
     font_bold: str = "C:/Windows/Fonts/segoeuib.ttf"
     owner_label: str = "Claude Pro"  # chữ đỏ cạnh biểu tượng Claude, vd tên của bạn
+    left_panel: str = "quota"  # khối trái: "quota" (Claude) | "market" (BTC, USD, vàng SJC)
+    market_cache: Path = ROOT / "data/cache/market.json"
+    market_stale_hours: float = 6.0
 
     @property
     def cache_dir(self) -> Path:
@@ -117,6 +120,12 @@ def load(path: Path | None = None) -> Config:
     cfg.font_regular = rd.get("font_regular", cfg.font_regular)
     cfg.font_bold = rd.get("font_bold", cfg.font_bold)
     cfg.owner_label = str(rd.get("owner_label", cfg.owner_label))
+    cfg.left_panel = str(rd.get("left_panel", cfg.left_panel))
+    if cfg.left_panel not in ("quota", "market"):
+        raise ValueError("render.left_panel phải là 'quota' hoặc 'market'")
+    mk = raw.get("market", {})
+    cfg.market_cache = _path(mk.get("cache", "data/cache/market.json"))
+    cfg.market_stale_hours = float(mk.get("stale_hours", cfg.market_stale_hours))
     if cfg.color_mode not in ("bwr", "bw"):
         raise ValueError("device.color_mode phải là 'bwr' hoặc 'bw'")
     if cfg.rotate not in (0, 90, 180, 270):
