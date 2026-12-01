@@ -82,6 +82,25 @@ Biến một **thẻ nhãn giá e-ink Bluetooth** (mua trên Shopee, khoảng v�
 
 Quy ước lịch: tiêu đề `[Xong] …` hoặc mô tả có `(Đã xong toàn bộ)` là đã xong (chỉ đếm ở góc "đã xong N"); tiêu đề `[Event] …` là sự kiện bên ngoài. Đổi được trong mục `[calendar]`.
 
+## Khối trái: quota hoặc giá
+
+Đặt `render.left_panel` trong `config.toml`:
+
+- `"quota"` (mặc định): quota Claude Pro như mô tả bên dưới.
+- `"market"`: bảng giá 3 cột **Tên | Mua vô | Bán ra** (theo phía nơi giao dịch, giống bảng giá ngân hàng; tiêu đề cột chữ đỏ đậm):
+
+  | Dòng | Mua | Bán | Nguồn |
+  |---|---|---|---|
+  | BTC | % 24 giờ | giá USD | CoinGecko, lỗi thì Binance |
+  | USDT | giá bạn bán được | giá bạn phải trả | Binance P2P USDT/VND, trung vị 5 quảng cáo đầu mỗi chiều |
+  | USD | mua tiền mặt | bán | Vietcombank |
+  | SJC | mua | bán (triệu đồng/lượng) | SJC, vàng miếng 1 lượng, TP.HCM |
+  | E92 | — | giá bán lẻ (đồng/lít) | Petrolimex vùng 1 qua webgia.com, lỗi thì giaxanghomnay.com |
+
+  ![Ảnh mẫu bảng giá (dữ liệu DEMO), phóng to 3 lần](docs/demo_market.png)
+
+  Mũi tên sau tên: ▲ đen là tăng, ▼ đỏ là giảm. BTC so với 24 giờ trước (theo CoinGecko/Binance); USDT, USD, vàng so với giá bán script tự lưu khoảng 24 giờ trước, nên **ngày đầu chưa có mũi tên**; xăng so với mức giá trước lần điều chỉnh gần nhất. Đầu trang đổi thành `Giá HH:MM`. Nguồn nào lỗi thì tên dòng chuyển đỏ và dùng giá đã lưu; chưa từng lấy được thì ghi "chưa lấy được". Không nguồn nào là API công bố chính thức. Chỉ để xem, không phải lời khuyên đầu tư.
+
 ## Quota: lấy từ đâu
 
 Theo thứ tự, script dùng nguồn **mới nhất** trong 3 nguồn:

@@ -42,5 +42,10 @@ dir = "data"
 
 [render]
 owner_label = "Claude Pro"  # chữ đỏ cạnh biểu tượng Claude, vd tên của bạn
+left_panel = "quota"        # khối trái: "quota" = quota Claude, "market" = giá BTC, USD (VCB bán), vàng SJC bán
+
+[market]
+stale_hours = 6             # giá lưu lâu hơn thế này thì hiện chữ đỏ "cũ"
+cache = "data/cache/market.json"
 font_regular = "C:/Windows/Fonts/segoeui.ttf"
 font_bold = "C:/Windows/Fonts/segoeuib.ttf"
