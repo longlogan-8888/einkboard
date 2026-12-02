@@ -115,6 +115,14 @@ def test_lookahead_two_days():
     assert len(cs.build_agenda(evs, at(10), 10, lookahead_days=1).upcoming) == 1
 
 
+def test_note_cleaned_from_description():
+    text = ics(ev("n", "Gọi khách", ";TZID=Asia/Ho_Chi_Minh:20261123T090000", ";TZID=Asia/Ho_Chi_Minh:20261123T093000",
+                  "DESCRIPTION:<b>1. Hỏi</b> giá&amp;hạn<br>2. Chốt   lịch\\n\\n(Đã xong toàn bộ)\n"))
+    (e,) = parse(text)
+    assert e.note == "1. Hỏi giá&hạn\n2. Chốt lịch" and e.done
+    assert cs.clean_note("", ["x"]) == ""
+
+
 def test_dedupe_across_calendars():
     a = mk("x|1", "Họp", at(9), at(10))
     b = mk("y|2", "họp", at(9), at(10))  # cùng tiêu đề/giờ ở lịch khác

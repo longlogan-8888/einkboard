@@ -44,7 +44,11 @@ def test_overflow_count_and_empty_message(monkeypatch):
     monkeypatch.setattr(r.ImageDraw.ImageDraw, "text", spy)
     evs = [Event(str(i), f"Việc {i}", NOW + timedelta(hours=i), NOW + timedelta(hours=i, minutes=30), False) for i in range(1, 10)]
     draw(q_ok(), DayCalendar(evs, NOW, ["a"]))
-    assert any(t.startswith("+5 mục nữa") for t in texts)
+    import re
+    more = [int(t[1:].split()[0]) for t in texts if t.startswith("+") and "mục nữa" in t]
+    times = [t for t in texts if re.fullmatch(r"\d\d:\d\d", t)]
+    times.remove("12:00")  # giờ reset quota (NOW + 2h) ở khối trái, không phải việc
+    assert more and more[0] + len(times) == 9  # mục hiện + mục gộp = đủ 9 việc
     texts.clear()
     draw(q_ok(), DayCalendar([], NOW, ["a"]))
     assert " ".join(texts).count("rảnh rỗi") == 1 and "vọc vạch gì đi!" in " ".join(texts)
@@ -61,6 +65,47 @@ def test_overflow_count_and_empty_message(monkeypatch):
     joined = " ".join(texts)
     assert "Chưa lấy được quota" in joined and "Chưa lấy được lịch" in joined
     assert not any(t.endswith(" 0%") or t == "0%" for t in texts)
+
+
+def test_calendar_titles_and_notes_shown_in_full(monkeypatch):
+    import einkboard.render as r
+    texts = []
+    orig = r.ImageDraw.ImageDraw.text
+
+    def spy(self, xy, text, *a, **k):
+        texts.append(text)
+        return orig(self, xy, text, *a, **k)
+    monkeypatch.setattr(r.ImageDraw.ImageDraw, "text", spy)
+    from einkboard.market import Market, Price
+    tmr = (NOW + timedelta(days=1)).replace(hour=8, minute=30)
+    evs = [Event("1", "Nhắc việc: tổng hợp báo cáo tuần gửi phòng ban", tmr, tmr + timedelta(hours=1), False,
+                 note="1. Gom số liệu\n2. Gửi sếp"),
+           Event("2", "Họp với đối tác A", tmr + timedelta(hours=2), tmr + timedelta(hours=3), False),
+           Event("3", "Họp với đối tác B", tmr + timedelta(hours=5), tmr + timedelta(hours=6), False),
+           Event("4", "Rà soát hợp đồng", tmr + timedelta(days=1), tmr + timedelta(days=1, hours=1), False)]
+    m = Market([Price("btc", 1.0, None, NOW)])
+    render(q_ok(), DayCalendar(evs, NOW, ["a"]), Status(NOW, None), NOW, TZ, FONTS, 250, 128, market=m)
+    body = [t for t in texts if t not in ("SẮP TỚI",)]
+    joined = " ".join(body)
+    # không cắt chữ giữa chừng: tiêu đề và ghi chú hiện đủ từng chữ
+    assert not any(t.endswith("…") for t in body)
+    assert "Nhắc việc: tổng hợp báo cáo tuần gửi phòng ban" in " ".join(joined.split())
+    assert "1. Gom số liệu" in texts and "2. Gửi sếp" in texts
+    # mục không đủ chỗ được gộp, không bị mất
+    more = [t for t in texts if t.startswith("+")]
+    shown = sum(1 for t in texts if t[:2] in ("T3", "T4") and t[2] == " ")  # NOW là thứ Hai
+    assert shown >= 1
+    assert shown + (int(more[0].split()[0][1:]) if more else 0) == 4
+
+
+def test_wrap_all_never_drops_text():
+    from PIL import ImageDraw
+    from einkboard.render import wrap_all
+    d = ImageDraw.Draw(draw(q_ok(), DayCalendar([], NOW, ["a"])))
+    s = "Hợp đồng SIÊUDÀIKHÔNGCÓKHOẢNGTRẮNGNÀOCẢ thuê văn phòng quận 1"
+    lines = wrap_all(d, s, FONTS.get(12), 40, 100)
+    assert "".join(lines).replace(" ", "") == s.replace(" ", "")
+    assert all(d.textlength(ln, font=FONTS.get(12)) <= (40 if i == 0 else 100) for i, ln in enumerate(lines))
 
 
 def test_icon_styles_are_one_bit_and_not_blank():
