@@ -77,7 +77,7 @@ Biến một **thẻ nhãn giá e-ink Bluetooth** (mua trên Shopee, khoảng v�
 |---|---|
 | Đầu trang | Thứ, ngày; `Quota HH:MM` là lúc lấy số (đỏ + "cũ" nếu cũ hơn 3 giờ); `Tới HH:MM` là mốc gửi kế tiếp; "Lịch lỗi/cũ" nếu có |
 | Trái | Biểu tượng Claude + tên; mỗi cửa sổ quota: % đã dùng, thanh mức (đỏ khi ≥ 80%), "còn X%", giờ reset. Không lấy được thì hiện "Chưa lấy được quota", không bao giờ hiện 0% |
-| Phải: HÔM NAY | Đang diễn ra (▶ đỏ), cả ngày, sắp tới theo giờ. Việc đã qua giờ bị ẩn nhưng **không** bị coi là xong. `[Event]` có dấu ◆ đỏ. Nhiều quá thì có "+N mục nữa" |
+| Phải: HÔM NAY | Đang diễn ra (▶ đỏ), cả ngày, sắp tới theo giờ. Việc đã qua giờ bị ẩn nhưng **không** bị coi là xong. `[Event]` có dấu ◆ đỏ. Tiêu đề (kèm địa điểm nếu đủ chỗ) hiện **đầy đủ**, tự xuống dòng; ghi chú (mô tả sự kiện) hiện bên dưới bằng chữ nhỏ. Không cắt chữ giữa chừng: hết chỗ thì các mục còn lại gộp thành "+N mục nữa" |
 | Phải: SẮP TỚI | Hôm nay hết việc: việc chưa xong của `lookahead_days` ngày tới, kèm thứ (`T3 09:00`). Vẫn trống: "Hôm nay rất là rảnh rỗi, kiếm gì nghiên cứu/vọc vạch gì đi!" |
 
 Quy ước lịch: tiêu đề `[Xong] …` hoặc mô tả có `(Đã xong toàn bộ)` là đã xong (chỉ đếm ở góc "đã xong N"); tiêu đề `[Event] …` là sự kiện bên ngoài. Đổi được trong mục `[calendar]`.
