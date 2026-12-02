@@ -317,7 +317,7 @@ def _hm(t: datetime, now: datetime, tz) -> str:
 
 def _calendar_block(d, cal: DayCalendar, now, fonts: Fonts, x, y, w, h):
     f11, b11 = fonts.get(12), fonts.get(12, True)
-    line_h = 14
+    line_h = 13  # chữ 12px; dòng sát hơn để hiện đủ nội dung nhiều việc hơn
     if not cal.ok:
         d.text((x, y), "HÔM NAY", font=b11, fill=RED)
         d.text((x, y + 16), fit(d, "Chưa lấy được lịch", f11, w), font=f11, fill=RED)
@@ -338,46 +338,98 @@ def _calendar_block(d, cal: DayCalendar, now, fonts: Fonts, x, y, w, h):
         for i, ln in enumerate(wrap(d, EMPTY_MSG, b11, w, rows)):
             d.text((x, y0 + i * line_h), ln, font=b11, fill=BLACK)
         return
-    n = len(agenda_all.shown)
-    cap = n if n <= rows else rows - 1
-    # Dư dòng thì cho tiêu đề xuống dòng (tối đa 3 dòng/mục), ưu tiên mục đứng trước.
-    spare = rows - cap - (1 if n > cap else 0)
-    yy = y0
-    for kind, ev in agenda_all.shown[:cap]:
+    # Mỗi mục hiện ĐẦY ĐỦ tiêu đề (dòng sau tràn hết bề ngang) và ghi chú (chữ nhỏ, thụt vào).
+    # Hết chỗ thì các mục còn lại gộp vào "+N mục nữa"; chỉ cắt chữ khi mục đầu tiên
+    # một mình đã dài hơn cả khối.
+    n7, note_h, indent = fonts.get(11), 12, 6
+    shown = agenda_all.shown
+    bottom = y + h
+    yy, drawn = y0, 0
+    for i, (kind, ev) in enumerate(shown):
         cx = x
         if kind == "now":
-            d.polygon([(cx, yy + 3), (cx, yy + 11), (cx + 5, yy + 7)], fill=RED)
             cx += 8
             lead = f"→{ev.end.astimezone(now.tzinfo).strftime('%H:%M')}"
-            lead_font, color = b11, RED
         elif kind == "allday":
-            lead, lead_font, color = "Cả ngày", b11, BLACK
+            lead = "Cả ngày"
         elif kind == "later":
             st = ev.start.astimezone(now.tzinfo)
             wd = WD_SHORT[st.weekday()]
             lead = f"{wd} cả ngày" if ev.all_day else f"{wd} {st.strftime('%H:%M')}"
-            lead_font, color = b11, BLACK
         else:
-            lead, lead_font, color = ev.start.astimezone(now.tzinfo).strftime("%H:%M"), b11, BLACK
-        d.text((cx, yy), lead, font=lead_font, fill=color)
-        cx += text_w(d, lead, lead_font) + 4
+            lead = ev.start.astimezone(now.tzinfo).strftime("%H:%M")
+        cx += text_w(d, lead, b11) + 4 + (9 if ev.is_event else 0)
+        first_w, rest_w = x + w - cx, w
+        reserve = line_h if i < len(shown) - 1 else 0  # chỗ cho dòng "+N mục nữa"
+        room = bottom - yy - reserve
+        notes = [ln2 for ln in ev.note.split("\n") if ln
+                 for ln2 in wrap_all(d, ln, n7, w - indent, w - indent)]
+        title_ll = wrap_all(d, f"{ev.title} · {ev.location}" if ev.location else ev.title,
+                            f11, first_w, rest_w)
+        if ev.location and len(title_ll) * line_h + len(notes) * note_h > room:
+            title_ll = wrap_all(d, ev.title, f11, first_w, rest_w)  # thiếu chỗ: bỏ địa điểm
+        need_title = len(title_ll) * line_h
+        if need_title > room:
+            if drawn:
+                break  # không cắt dở: dồn vào "+N mục nữa"
+            keep = max(1, (bottom - yy) // line_h)  # mục đầu dài hơn cả khối: cắt có "…"
+            title_ll = title_ll[:keep - 1] + [fit(d, " ".join(title_ll[keep - 1:]), f11,
+                                                  first_w if keep == 1 else rest_w)]
+            notes, reserve = [], 0
+        n_notes = min(len(notes), max(0, (room - len(title_ll) * line_h) // note_h))
+        if n_notes < len(notes) and n_notes:
+            notes = notes[:n_notes - 1] + [fit(d, " ".join(notes[n_notes - 1:]), n7, w - indent)]
+        else:
+            notes = notes[:n_notes]
+        # vẽ
+        if kind == "now":
+            d.polygon([(x, yy + 3), (x, yy + 11), (x + 5, yy + 7)], fill=RED)
+        lx = x + (8 if kind == "now" else 0)
+        d.text((lx, yy), lead, font=b11, fill=RED if kind == "now" else BLACK)
         if ev.is_event:
-            d.polygon([(cx + 3, yy + 3), (cx + 6, yy + 7), (cx + 3, yy + 11), (cx, yy + 7)], fill=RED)
-            cx += 9
-        room = x + w - cx
-        max_lines = 1 + min(2, spare)
-        full = f"{ev.title} · {ev.location}" if ev.location else ev.title
-        lines = wrap(d, full, f11, room, max_lines)
-        if ev.location and len(wrap(d, full, f11, room, 99)) > max_lines:
-            lines = wrap(d, ev.title, f11, room, max_lines)  # không đủ chỗ: bỏ địa điểm
-        for j, ln in enumerate(lines):
-            d.text((cx, yy + j * line_h), ln, font=f11, fill=BLACK)
-        spare -= len(lines) - 1
-        yy += len(lines) * line_h
+            ex = lx + text_w(d, lead, b11) + 4
+            d.polygon([(ex + 3, yy + 3), (ex + 6, yy + 7), (ex + 3, yy + 11), (ex, yy + 7)], fill=RED)
+        for j, ln in enumerate(title_ll):
+            d.text((cx if j == 0 else x, yy + j * line_h), ln, font=f11, fill=BLACK)
+        yy += len(title_ll) * line_h
+        for ln in notes:
+            d.text((x + indent, yy), ln, font=n7, fill=BLACK)
+            yy += note_h
+        drawn += 1
+        if yy >= bottom:
+            break
+    n, cap = len(shown), drawn
     if n > cap:
         more = f"+{n - cap} mục nữa" + (" chưa hiển thị" if w >= 170 else "")
-        d.text((x, yy), fit(d, more, f11, w), font=f11, fill=RED)
+        d.text((x, min(yy, bottom - line_h)), fit(d, more, f11, w), font=f11, fill=RED)
 
+
+def wrap_all(draw, s: str, font, first_w: int, rest_w: int) -> list[str]:
+    """Xuống dòng không giới hạn số dòng: dòng đầu rộng first_w, các dòng sau rest_w.
+    Từ dài hơn cả dòng thì bẻ theo ký tự, không bỏ chữ nào."""
+    lines, cur = [], ""
+
+    def width():
+        return first_w if not lines else rest_w
+
+    for word in s.split():
+        t = f"{cur} {word}".strip()
+        if text_w(draw, t, font) <= width():
+            cur = t
+            continue
+        if cur:
+            lines.append(cur)
+            cur = ""
+        while text_w(draw, word, font) > width():  # bẻ từ quá dài
+            k = len(word)
+            while k > 1 and text_w(draw, word[:k], font) > width():
+                k -= 1
+            lines.append(word[:k])
+            word = word[k:]
+        cur = word
+    if cur:
+        lines.append(cur)
+    return lines or [""]
 
 # ---------------------------------------------------------------- planes
 

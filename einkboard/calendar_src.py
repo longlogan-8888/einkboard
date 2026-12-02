@@ -8,8 +8,10 @@ Không suy luận "đã kết thúc" là "đã xong": việc đã qua giờ ch�
 """
 from __future__ import annotations
 
+import html
 import json
 import logging
+import re
 import time as _time
 import urllib.request
 from dataclasses import asdict, dataclass, field
@@ -31,6 +33,20 @@ class Event:
     done: bool = False
     is_event: bool = False
     source: str = ""
+    note: str = ""  # mô tả (ghi chú) đã làm sạch; nhiều dòng ngăn bằng "\n"
+
+
+_TAG = re.compile(r"<[^>]+>")
+_BR = re.compile(r"<\s*(br|/p|/div|/li)\s*/?>", re.I)
+
+
+def clean_note(desc: str, done_markers: list[str], limit: int = 600) -> str:
+    """Mô tả Google Calendar -> văn bản thường: bỏ thẻ HTML, bỏ dấu "đã xong", gộp khoảng trắng."""
+    s = html.unescape(_TAG.sub("", _BR.sub("\n", desc or "")))
+    for m in done_markers:
+        s = s.replace(m, "")
+    lines = [" ".join(ln.split()) for ln in s.replace("\r", "\n").split("\n")]
+    return "\n".join(ln for ln in lines if ln)[:limit]
 
 
 @dataclass
@@ -97,7 +113,7 @@ def parse_ics(text: str, day: date, tz: ZoneInfo, source: str, done_prefixes: li
         rid = comp.get("RECURRENCE-ID")
         uid = f"{comp.get('UID', '')}|{rid.dt.isoformat() if rid else s.isoformat()}"
         out.append(Event(uid, title, s, e, all_day, str(comp.get("LOCATION", "")).strip(),
-                         done, is_event, source))
+                         done, is_event, source, clean_note(desc, done_markers)))
     return out
 
 
