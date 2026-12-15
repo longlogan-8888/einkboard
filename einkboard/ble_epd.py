@@ -287,20 +287,58 @@ async def _send_once_vn(black: bytes, red: bytes, width: int, address: str, pref
     return SendResult(True, True, detail, f"{dev.name or ''} {dev.address}".strip(), info.get("battery_mv"))
 
 
+HUNG = False   # True khi một lần gửi bị treo trong lời gọi native (Windows BLE) -> nên thoát cứng
+
+
+def _run_with_watchdog(make_coro, timeout: float, grace: float | None = None):
+    """Chạy coroutine trong thread riêng. asyncio.wait_for không cắt được lời gọi WinRT
+    bị kẹt (vòng lặp sự kiện bị chặn), nên luồng chính tự canh giờ và bỏ cuộc."""
+    import sys
+    import threading
+    import traceback
+    box: dict = {}
+    grace = min(15.0, timeout) if grace is None else grace
+
+    def work():
+        try:
+            box["ok"] = asyncio.run(asyncio.wait_for(make_coro(), timeout))
+        except BaseException as e:  # noqa: BLE001 - chuyển lỗi về luồng chính
+            box["err"] = e
+
+    t = threading.Thread(target=work, name="ble-send", daemon=True)
+    t.start()
+    t.join(timeout + grace)
+    if t.is_alive():
+        frame = sys._current_frames().get(t.ident)
+        stack = "".join(traceback.format_stack(frame)[-6:]) if frame else "(không lấy được)"
+        log.error("BLE treo quá %.0fs, chỗ đang kẹt:\n%s", timeout + grace, stack)
+        raise HungSendError(f"Bluetooth của Windows bị treo quá {timeout + grace:.0f}s")
+    if "err" in box:
+        raise box["err"]
+    return box["ok"]
+
+
+class HungSendError(FatalSendError):
+    pass
+
+
 def send_image(bw: bytes, red: bytes | None, *, address: str, prefix: str, scan_timeout: float,
                retries: int, use_rle: bool, protocol: str = "vn", width: int = 250, tz_hours: int = 7,
                refresh_wait: float = 32.0, attempt_timeout: float = 150.0) -> SendResult:
+    global HUNG
     last = None
     for i in range(max(1, retries)):
         try:
             if protocol in ("vn", "vn290"):
                 if red is None:
                     raise FatalSendError("giao thức vn cần ảnh 3 màu (color_mode = 'bwr')")
-                coro = _send_once_vn(bw, red, width, address, prefix, scan_timeout, tz_hours, refresh_wait)
+                make = lambda: _send_once_vn(bw, red, width, address, prefix, scan_timeout, tz_hours, refresh_wait)  # noqa: E731
             else:
-                coro = _send_once(bw, red, address, prefix, scan_timeout, use_rle)
-            return asyncio.run(asyncio.wait_for(coro, attempt_timeout))
+                make = lambda: _send_once(bw, red, address, prefix, scan_timeout, use_rle)  # noqa: E731
+            return _run_with_watchdog(make, attempt_timeout)
         except Exception as e:  # noqa: BLE001 - BLE: thử lại hữu hạn
+            if isinstance(e, HungSendError):
+                HUNG = True
             last = e
             log.warning("Gửi BLE lần %d/%d lỗi: %s: %s", i + 1, retries, type(e).__name__, e)
             if isinstance(e, FatalSendError):

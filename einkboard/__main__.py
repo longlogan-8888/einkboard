@@ -97,4 +97,13 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    code = main()
+    from . import ble_epd
+    if ble_epd.HUNG:
+        # Luồng Bluetooth còn kẹt trong lời gọi native: thoát cứng để lượt sau chạy được.
+        import logging
+        import os
+        logging.shutdown()
+        sys.stdout.flush()
+        os._exit(code if code else 2)
+    sys.exit(code)
