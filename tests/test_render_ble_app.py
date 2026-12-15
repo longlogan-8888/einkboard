@@ -239,3 +239,21 @@ def test_statusline_hook_writes_cache(tmp_path, monkeypatch):
     assert r.returncode == 0 and "5h 12%" in r.stdout.decode("utf-8")
     saved = json.loads((tmp_path / "sl.json").read_text(encoding="utf-8"))
     assert saved["rate_limits"]["five_hour"]["used_percentage"] == 12 and "model" not in saved
+
+
+def test_ble_hang_in_native_call_is_cut_off(monkeypatch):
+    """Lời gọi chặn luồng (WinRT kẹt) không được làm treo cả tiến trình."""
+    import time
+
+    async def stuck(*a, **k):
+        time.sleep(3)          # chặn event loop như lời gọi native bị kẹt
+        return None
+
+    monkeypatch.setattr(ble_epd, "_send_once_vn", stuck)
+    monkeypatch.setattr(ble_epd, "HUNG", False)
+    t0 = time.monotonic()
+    res = ble_epd.send_image(b"\0" * 10, b"\0" * 10, address="", prefix="NRF", scan_timeout=1,
+                             retries=3, use_rle=False, attempt_timeout=0.2)
+    assert time.monotonic() - t0 < 2.5          # bỏ cuộc sau timeout + grace, không thử lại
+    assert not res.transferred and "treo" in res.detail
+    assert ble_epd.HUNG
