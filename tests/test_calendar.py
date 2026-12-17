@@ -161,3 +161,11 @@ def test_cache_from_yesterday_not_used(cfg):
     cs.get_today(cfg, at(9), lambda n: "U", lambda u: good)
     nxt = cs.get_today(cfg, at(9, dd=1), lambda n: "U", lambda u: (_ for _ in ()).throw(RuntimeError("x")))
     assert nxt.events == [] and not nxt.ok
+
+
+def test_note_lines_repeating_title_are_dropped():
+    from einkboard.calendar_src import drop_title_repeats
+    title = "1. Gửi hồ sơ phòng A 2. Mang tài liệu phòng B"
+    assert drop_title_repeats("1. Gửi hồ sơ phòng A\n2. Mang tài liệu phòng B", title) == ""
+    assert drop_title_repeats("- gửi hồ sơ phòng a\nNhớ mang bản gốc", title) == "Nhớ mang bản gốc"
+    assert drop_title_repeats("Họp lúc 9h", "Họp đối tác") == "Họp lúc 9h"

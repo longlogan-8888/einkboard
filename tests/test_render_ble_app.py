@@ -257,3 +257,12 @@ def test_ble_hang_in_native_call_is_cut_off(monkeypatch):
     assert time.monotonic() - t0 < 2.5          # bỏ cuộc sau timeout + grace, không thử lại
     assert not res.transferred and "treo" in res.detail
     assert ble_epd.HUNG
+
+
+def test_numbered_title_items_start_new_lines():
+    from einkboard.render import split_numbered
+    assert split_numbered("1. Gửi hồ sơ phòng A 2. Mang tài liệu phòng B") == \
+        ["1. Gửi hồ sơ phòng A", "2. Mang tài liệu phòng B"]
+    assert split_numbered("Họp lúc 2. tầng 3") == ["Họp lúc 2. tầng 3"]       # chỉ 1 số: giữ nguyên
+    assert split_numbered("Mua 10 cái bút") == ["Mua 10 cái bút"]
+    assert split_numbered("1) A 2) B 3) C") == ["1) A", "2) B", "3) C"]

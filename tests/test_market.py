@@ -51,12 +51,13 @@ def http_ok(url, data=None, headers=None):
 def test_parse_all_sources_with_buy_sell(tmp_path):
     m = mk.get_market(tmp_path / "m.json", NOW, http=http_ok)
     v = {p.key: p for p in m.prices}
-    assert [p.key for p in m.prices] == ["btc", "usdt", "usd", "sjc", "ron95"]
+    assert [p.key for p in m.prices] == ["btc", "usdt", "usd", "sjc", "ron95_3", "ron95"]
     assert v["btc"].value == 60461 and v["btc"].buy is None and round(v["btc"].change_pct, 3) == -1.234
     assert (v["usdt"].buy, v["usdt"].value) == (26248, 26280)  # mua < bán, trung vị 5 quảng cáo đầu
     assert (v["usd"].buy, v["usd"].value) == (25690, 26100)    # mua tiền mặt / bán
     assert (v["sjc"].buy, v["sjc"].value) == (130_400_000, 134_900_000)
-    assert v["ron95"].value == 18390 and v["ron95"].buy is None
+    assert v["ron95"].value == 18390 and v["ron95"].buy is None          # mức 5 (RON 95-V)
+    assert v["ron95_3"].value == 17000 and v["ron95_3"].buy is None      # mức 3 (RON 95-III)
     assert m.ok and not m.stale
     assert [mk.fmt_amount(k, v[k].value) for k in ("btc", "usdt", "sjc", "ron95")] == \
         ["60.461", "26.280", "134,9", "18.390"]
