@@ -1,6 +1,7 @@
 """Dựng ảnh 3 màu (trắng/đen/đỏ) cho màn e-ink và tách thành các mặt phẳng bit để gửi."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -226,10 +227,10 @@ def _market_block(d, m: Market, fonts: Fonts, x, y, w, bottom):
     y0 = y + 13
     row_h = max(15, min(18, (bottom - y0) // max(1, len(m.prices))))
     for i, p in enumerate(m.prices):
-        yy = y0 + i * row_h
         if i:
             for dx in range(x + 3, x + w - 1, 3):  # chấm ngăn dòng
-                d.point((dx, yy - 1), fill=BLACK)
+                d.point((dx, y0 + i * row_h - 1), fill=BLACK)
+        yy = y0 + i * row_h - (2 if row_h < 16 else 0)  # dòng hẹp: đẩy chữ lên, chừa chân chữ
         d.text((x + 3, yy), p.label, font=b11, fill=RED if p.stale else BLACK)
         dirn = direction(p)
         _arrow(d, x + 5 + text_w(d, p.label, b11), yy + 5, dirn, RED if dirn < 0 else BLACK)
@@ -364,10 +365,10 @@ def _calendar_block(d, cal: DayCalendar, now, fonts: Fonts, x, y, w, h):
         room = bottom - yy - reserve
         notes = [ln2 for ln in ev.note.split("\n") if ln
                  for ln2 in wrap_all(d, ln, n7, w - indent, w - indent)]
-        title_ll = wrap_all(d, f"{ev.title} · {ev.location}" if ev.location else ev.title,
-                            f11, first_w, rest_w)
+        title_ll = wrap_title(d, f"{ev.title} · {ev.location}" if ev.location else ev.title,
+                              f11, first_w, rest_w)
         if ev.location and len(title_ll) * line_h + len(notes) * note_h > room:
-            title_ll = wrap_all(d, ev.title, f11, first_w, rest_w)  # thiếu chỗ: bỏ địa điểm
+            title_ll = wrap_title(d, ev.title, f11, first_w, rest_w)  # thiếu chỗ: bỏ địa điểm
         need_title = len(title_ll) * line_h
         if need_title > room:
             if drawn:
@@ -402,6 +403,27 @@ def _calendar_block(d, cal: DayCalendar, now, fonts: Fonts, x, y, w, h):
     if n > cap:
         more = f"+{n - cap} mục nữa" + (" chưa hiển thị" if w >= 170 else "")
         d.text((x, min(yy, bottom - line_h)), fit(d, more, f11, w), font=f11, fill=RED)
+
+
+_NUMBERED = re.compile(r"(?:(?<=\s)|^)(?=\d{1,2}[.)]\s)")
+
+
+def split_numbered(s: str) -> list[str]:
+    """"1. A 2. B" -> ["1. A", "2. B"]; chỉ tách khi có từ 2 mục đánh số trở lên."""
+    parts = [p.strip() for p in _NUMBERED.split(s) if p.strip()]
+    return parts if sum(1 for p in parts if re.match(r"\d{1,2}[.)]\s", p)) >= 2 else [s]
+
+
+def wrap_title(draw, s: str, font, first_w: int, rest_w: int) -> list[str]:
+    """Như wrap_all, nhưng mỗi việc đánh số (1. … 2. …) nằm trên dòng riêng, bắt đầu
+    từ dòng dưới giờ (dòng đầu để trống) cho thẳng hàng."""
+    parts = split_numbered(s)
+    if len(parts) == 1:
+        return wrap_all(draw, s, font, first_w, rest_w)
+    out = [""]
+    for part in parts:
+        out += wrap_all(draw, part, font, rest_w, rest_w)
+    return out
 
 
 def wrap_all(draw, s: str, font, first_w: int, rest_w: int) -> list[str]:

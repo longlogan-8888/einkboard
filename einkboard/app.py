@@ -174,7 +174,7 @@ def demo_market(now: datetime) -> Market:
                    Price("usdt", 26280, 0.12, t, buy=26249),
                    Price("usd", 26100, -0.11, t, buy=25690),
                    Price("sjc", 134_900_000, None, t, buy=130_400_000),
-                   Price("ron95", 21030, 0.72, t)], demo=True)
+                   Price("ron95_3", 18730, 0.81, t), Price("ron95", 21030, 0.72, t)], demo=True)
 
 
 def build_image(cfg: Config, now: datetime, demo: bool = False, quota=None, cal=None,

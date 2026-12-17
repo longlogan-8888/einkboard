@@ -49,6 +49,22 @@ def clean_note(desc: str, done_markers: list[str], limit: int = 600) -> str:
     return "\n".join(ln for ln in lines if ln)[:limit]
 
 
+_LIST_MARK = re.compile(r"^\s*(?:\d+[.)]|[-*•–])\s*")
+
+
+def _norm(s: str) -> str:
+    return "".join(ch for ch in _LIST_MARK.sub("", s).casefold() if ch.isalnum())
+
+
+def drop_title_repeats(note: str, title: str) -> str:
+    """Bỏ các dòng ghi chú chỉ lặp lại tiêu đề (vd tiêu đề "1. A 2. B", ghi chú "1. A" / "2. B")."""
+    t = _norm(title)
+    if not t:
+        return note
+    keep = [ln for ln in note.split("\n") if (n := _norm(ln)) and n not in t]
+    return "\n".join(keep)
+
+
 @dataclass
 class DayCalendar:
     events: list[Event] = field(default_factory=list)
@@ -113,7 +129,8 @@ def parse_ics(text: str, day: date, tz: ZoneInfo, source: str, done_prefixes: li
         rid = comp.get("RECURRENCE-ID")
         uid = f"{comp.get('UID', '')}|{rid.dt.isoformat() if rid else s.isoformat()}"
         out.append(Event(uid, title, s, e, all_day, str(comp.get("LOCATION", "")).strip(),
-                         done, is_event, source, clean_note(desc, done_markers)))
+                         done, is_event, source,
+                         drop_title_repeats(clean_note(desc, done_markers), title)))
     return out
 
 

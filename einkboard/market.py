@@ -1,11 +1,11 @@
-"""Giá BTC, USDT, USD, vàng SJC và xăng E10 RON 95 mức 5 (RON 95-V) cho khối bên trái.
+"""Giá BTC, USDT, USD, vàng SJC và xăng E10 RON 95 mức 3 và mức 5 (RON 95-III, RON 95-V) cho khối bên trái.
 
 Nguồn (miễn phí, không cần key; chỉ đọc giá công khai, không đăng nhập):
 - BTC: CoinGecko /simple/price (giá USD + % thay đổi 24 giờ); lỗi thì Binance.
 - USDT: Binance P2P (USDT/VND), trung vị 5 quảng cáo đầu mỗi chiều.
 - USD: API tỷ giá trên web Vietcombank: mua tiền mặt / bán.
 - Vàng: bảng giá trên web SJC, "Vàng SJC 1L, 10L, 1KG" tại TP.HCM: mua / bán (đồng/lượng).
-- Xăng: giá bán lẻ Petrolimex vùng 1 "Xăng E10 RON 95 mức 5" (RON 95-V) từ webgia.com; lỗi thì giaxanghomnay.com.
+- Xăng: giá bán lẻ Petrolimex vùng 1 "Xăng E10 RON 95 mức 3" và "mức 5" từ webgia.com; lỗi thì giaxanghomnay.com.
 Các API/trang này đều không phải API công bố chính thức: có thể đổi bất kỳ lúc nào.
 
 "Mua" / "Bán" theo phía nơi giao dịch (giống bảng giá ngân hàng): mua = giá họ mua vào
@@ -40,10 +40,10 @@ SJC = "https://sjc.com.vn/GoldPrice/Services/PriceService.ashx"
 SJC_TYPE = "Vàng SJC 1L, 10L, 1KG"
 FUEL_SOURCES = ["https://webgia.com/gia-xang-dau/petrolimex/", "https://giaxanghomnay.com/"]
 
-ORDER = ["btc", "usdt", "usd", "sjc", "ron95"]
-LABELS = {"btc": "BTC", "usdt": "USDT", "usd": "USD", "sjc": "SJC", "ron95": "RON95"}
+ORDER = ["btc", "usdt", "usd", "sjc", "ron95_3", "ron95"]
+LABELS = {"btc": "BTC", "usdt": "USDT", "usd": "USD", "sjc": "SJC", "ron95_3": "95-III", "ron95": "95-V"}
 # % thay đổi so với mức giá trước lần điều chỉnh (giá xăng đổi theo kỳ, không theo ngày)
-LAST_CHANGE_KEYS = {"ron95"}
+LAST_CHANGE_KEYS = {"ron95_3", "ron95"}
 
 
 @dataclass
@@ -146,21 +146,23 @@ def fetch_sjc(http=_http):
     raise ValueError("SJC: không thấy giá vàng miếng")
 
 
-_FUEL_ROW = re.compile(r"Xăng E10 RON 95 m[ứỨ]c 5[^<]*</a>\s*</t[hd]>(.*?)</tr>", re.S | re.I)
+_FUEL_ROW = r"Xăng E10 RON 95 m[ứỨ]c {level}[^<]*</a>\s*</t[hd]>(.*?)</tr>"
 _CELL = re.compile(r"<td[^>]*>\s*([\d.,]{5,7})\s*</td>")
 
 
-def fetch_ron95(http=_http):
+def fetch_ron95(http=_http, level: int = 5):
+    """Giá bán lẻ vùng 1 "Xăng E10 RON 95 mức {level}" (3 = RON 95-III, 5 = RON 95-V)."""
+    row = re.compile(_FUEL_ROW.format(level=level), re.S | re.I)
     last = None
     for url in FUEL_SOURCES:
         try:
             html = http(url).decode("utf-8", "replace")
-            for m in _FUEL_ROW.finditer(html):
+            for m in row.finditer(html):
                 for cell in _CELL.findall(m.group(1)):
                     v = _vn_num(cell)
                     if 10_000 <= v <= 60_000:  # đồng/lít, chặn số lạ
                         return v, None, None
-            raise ValueError("không thấy giá E10 RON 95 mức 5")
+            raise ValueError(f"không thấy giá E10 RON 95 mức {level}")
         except Exception as e:  # noqa: BLE001 - thử trang dự phòng
             last = e
             log.info("Giá xăng %s lỗi: %s", url.split("/")[2], type(e).__name__)
@@ -204,9 +206,25 @@ def get_market(cache_path: Path, now: datetime, stale_hours: float = 6, http=_ht
     cache = _load(cache_path)
     latest, history = cache.get("latest", {}), cache.get("history", {})
     now_ts = now.timestamp()
+    pages: dict = {}
+
+    def http_once(url, data=None, headers=None):  # trang giá xăng chỉ tải 1 lần cho cả 2 loại
+        if data is not None:
+            return http(url, data, headers) if headers is not None else http(url, data)
+        if url not in pages:
+            try:
+                pages[url] = (True, http(url))
+            except Exception as e:  # noqa: BLE001
+                pages[url] = (False, e)
+        ok, v = pages[url]
+        if not ok:
+            raise v
+        return v
+
     fetchers = {"btc": lambda: fetch_btc(http), "usdt": lambda: fetch_usdt(http),
                 "usd": lambda: fetch_usd(now, http), "sjc": lambda: fetch_sjc(http),
-                "ron95": lambda: fetch_ron95(http)}
+                "ron95_3": lambda: fetch_ron95(http_once, 3),
+                "ron95": lambda: fetch_ron95(http_once, 5)}
     out = []
     for key in ORDER:
         try:
