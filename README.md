@@ -95,7 +95,8 @@ Quy ước lịch: tiêu đề `[Xong] …` hoặc mô tả có `(Đã xong toà
   | USDT | giá bạn bán được | giá bạn phải trả | Binance P2P USDT/VND, trung vị 5 quảng cáo đầu mỗi chiều |
   | USD | mua tiền mặt | bán | Vietcombank |
   | SJC | mua | bán (triệu đồng/lượng) | SJC, vàng miếng 1 lượng, TP.HCM |
-  | RON95 | — | giá bán lẻ xăng E10 RON 95 mức 5 / RON 95-V (đồng/lít) | Petrolimex vùng 1 qua webgia.com, lỗi thì giaxanghomnay.com |
+  | 95-III | — | giá bán lẻ xăng E10 RON 95 mức 3 / RON 95-III (đồng/lít) | Petrolimex vùng 1 qua webgia.com, lỗi thì giaxanghomnay.com |
+  | 95-V | — | giá bán lẻ xăng E10 RON 95 mức 5 / RON 95-V (đồng/lít) | Petrolimex vùng 1 qua webgia.com, lỗi thì giaxanghomnay.com |
 
   ![Ảnh mẫu bảng giá (dữ liệu DEMO), phóng to 3 lần](docs/demo_market.png)
 
