@@ -171,29 +171,29 @@ def ok(t):
     return {"last_success": t.isoformat()}
 
 
-def test_slots_8_to_18_every_2h(cfg):
+def test_slots_8_to_18_every_hour(cfg):
     assert [s.strftime("%H:%M") for s in app.slots(cfg, NOW.date())] == [
-        "08:00", "10:00", "12:00", "14:00", "16:00", "18:00"]
+        f"{h:02d}:00" for h in range(8, 19)]
 
 
 def test_due_logic(cfg):
     assert not app.is_due(cfg, at(7, 30), {})          # trước 8:00: không gửi
     assert app.is_due(cfg, at(8), {})                  # đúng mốc đầu
     assert not app.is_due(cfg, at(8, 30), ok(at(8)))   # đã gửi mốc 8:00
-    assert not app.is_due(cfg, at(9, 30), ok(at(8)))
-    assert app.is_due(cfg, at(10), ok(at(8)))          # mốc 10:00
-    # máy ngủ 9:00 -> 13:20: chỉ gửi bù 1 lần cho mốc 12:00, không dồn 10:00 + 12:00
+    assert app.is_due(cfg, at(9), ok(at(8)))           # mốc 9:00
+    assert not app.is_due(cfg, at(9, 30), ok(at(9)))
+    # máy ngủ 9:30 -> 13:20: chỉ gửi bù 1 lần cho mốc 13:00, không dồn 10:00 ... 13:00
     assert app.is_due(cfg, at(13, 20), ok(at(8)))
     assert not app.is_due(cfg, at(13, 50), ok(at(13, 20)))
     assert app.is_due(cfg, at(14), ok(at(13, 20)))     # mốc kế tiếp vẫn đúng giờ, không trôi
     # mốc cuối 18:00: gửi bù tối đa 30 phút, sau đó dừng hẳn
-    assert app.is_due(cfg, at(18), ok(at(16)))
-    assert app.is_due(cfg, at(18, 20), ok(at(16)))
-    assert not app.is_due(cfg, at(18, 30), ok(at(16)))
+    assert app.is_due(cfg, at(18), ok(at(17)))
+    assert app.is_due(cfg, at(18, 20), ok(at(17)))
+    assert not app.is_due(cfg, at(18, 30), ok(at(17)))
     assert not app.is_due(cfg, at(22), {})
     # giờ cập nhật kế tiếp in trên màn
     assert app.next_update(cfg, at(13, 20)) == at(14)
-    assert app.next_update(cfg, at(8)) == at(10)
+    assert app.next_update(cfg, at(8)) == at(9)
     assert app.next_update(cfg, at(18)) is None        # -> "Lần tới: ngày mai"
 
 
