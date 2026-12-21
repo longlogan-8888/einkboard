@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import sys
 from dataclasses import dataclass
 
 log = logging.getLogger(__name__)
@@ -138,7 +139,7 @@ async def _send_once(bw: bytes, red: bytes | None, address: str, prefix: str,
 
     dev = await _find(address, prefix, scan_timeout)
     notes: asyncio.Queue[bytes] = asyncio.Queue()
-    async with BleakClient(dev, timeout=20.0) as client:
+    async with BleakClient(dev, timeout=20.0, **_NO_GATT_CACHE) as client:
         await client.start_notify(CHAR_CMD, lambda _c, data: notes.put_nowait(bytes(data)))
         await client.write_gatt_char(CHAR_CMD, bytes([CMD_INIT]), response=True)
         mtu_data, rle_ok = DEFAULT_MTU_DATA, False
@@ -203,6 +204,11 @@ PANEL_WIDTH = {0x29: 296, 0x21: 250}  # byte 13 của gói cấu hình -> bề r
 PANEL_NAME = {0x29: '2.9"', 0x21: '2.13"'}
 
 
+# Windows giữ cache GATT; sau một lần kết nối hỏng cache có thể thiếu dịch vụ của thẻ
+# (BleakCharacteristicNotFoundError). Luôn đọc lại dịch vụ từ thẻ.
+_NO_GATT_CACHE = {"winrt": {"use_cached_services": False}} if sys.platform == "win32" else {}
+
+
 class FatalSendError(SendError):
     """Lỗi không nên thử lại (sai loại màn, thẻ bị khoá)."""
 
@@ -246,7 +252,7 @@ async def _send_once_vn(black: bytes, red: bytes, width: int, address: str, pref
     async def write(pkt: bytes):
         await client.write_gatt_char(CHAR_CMD, pkt, response=True)
 
-    async with BleakClient(dev, timeout=20.0) as client:
+    async with BleakClient(dev, timeout=20.0, **_NO_GATT_CACHE) as client:
         await client.start_notify(CHAR_CMD, on_note)
         await asyncio.sleep(0.3)
         if info.get("model") not in (None, 2):
