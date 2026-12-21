@@ -2,7 +2,7 @@
 timezone = "Asia/Ho_Chi_Minh"
 
 [schedule]
-interval_minutes = 120      # 2 giờ: gửi đúng các mốc 08:00, 10:00, ..., 18:00
+interval_minutes = 60       # mỗi giờ: gửi đúng các mốc 08:00, 09:00, ..., 18:00
 tick_minutes = 30           # Task Scheduler đánh thức mỗi 30 phút; mốc bị lỡ (máy ngủ) được gửi bù 1 lần
 active_start = "08:00"      # mốc gửi đầu tiên
 active_end = "18:00"        # mốc gửi cuối cùng (bù trễ tối đa tick_minutes)

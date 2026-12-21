@@ -121,7 +121,7 @@ Theo thứ tự, script dùng nguồn **mới nhất** trong 3 nguồn:
 
 Tác vụ Windows Task Scheduler tên `EinkBoard` chạy khi đăng nhập (trễ 1 phút) và mỗi 30 phút. Mỗi lượt script tự quyết định có gửi hay không:
 
-- Mốc gửi cố định từ `active_start` tới `active_end`, cách nhau `interval_minutes` (mặc định 08:00 → 18:00, mỗi 2 giờ).
+- Mốc gửi cố định từ `active_start` tới `active_end`, cách nhau `interval_minutes` (mặc định 08:00 → 18:00, mỗi giờ).
 - Máy ngủ thì khi thức dậy chỉ gửi **1 lần** cho mốc gần nhất. Mốc cuối được gửi bù tối đa `tick_minutes` phút.
 - Khoá file chặn 2 tiến trình chạy trùng. Mạng và Bluetooth thử lại tối đa 3 lần. Một nguồn lỗi không làm hỏng nguồn kia; lịch lỗi thì dùng cache trong ngày và đánh dấu "cũ".
 
