@@ -25,7 +25,7 @@ def _path(s: str) -> Path:
 @dataclass
 class Config:
     tz: ZoneInfo
-    interval_minutes: int = 120
+    interval_minutes: int = 60
     tick_minutes: int = 30
     active_start: time = time(8, 0)
     active_end: time = time(18, 0)
