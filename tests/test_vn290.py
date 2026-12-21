@@ -97,7 +97,7 @@ def fake(monkeypatch):
         return Dev()
     monkeypatch.setattr(ble_epd, "_find", find)
     opts = {}
-    monkeypatch.setattr(bleak, "BleakClient", lambda dev, timeout=0: FakeClient(dev, timeout, **opts))
+    monkeypatch.setattr(bleak, "BleakClient", lambda dev, timeout=0, **kw: FakeClient(dev, timeout, **opts))
     return opts
 
 
